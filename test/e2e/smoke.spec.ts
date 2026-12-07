@@ -47,17 +47,19 @@ test("processes a CSV in the browser and sends no file data over the network", a
     expect(enriched.split("\n")[0]).toBe("id,name,country,region,cca3")
 
     for (const request of requests) {
-        const postData = request.postData()
-        for (const value of FIXTURE_VALUES) {
-            expect(postData ?? "", `${request.url()} posted fixture data`).not.toContain(value)
-        }
-        expect(request.url()).not.toContain("with_country")
         const url = new URL(request.url())
         if (url.protocol === "blob:" || url.protocol === "data:") {
             continue
         }
+        expect(request.postData(), `${request.url()} sent a request body`).toBeNull()
+        expect(request.url()).not.toContain("with_country")
+        for (const value of FIXTURE_VALUES) {
+            expect(decodeURIComponent(request.url()), `${request.url()} contains fixture data`).not.toContain(value)
+        }
         expect(ALLOWED_HOSTS, `unexpected host ${url.hostname}`).toContain(url.hostname)
     }
+    // proves requests made by the DuckDB worker are observed, not just the page's own
+    expect(requests.some((request) => new URL(request.url()).pathname.endsWith(".wasm"))).toBe(true)
 
     expect(await page.title()).toBe("CSV Cleaner")
 })
