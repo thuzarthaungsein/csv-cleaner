@@ -1,4 +1,4 @@
-import { quoteIdent, quoteLiteral, scalar, type SqlRunner } from "../engine/sqlRunner"
+import { describeColumns, quoteIdent, quoteLiteral, scalar, type SqlRunner } from "../engine/sqlRunner"
 
 export interface CleanResult {
     rowCountBefore: number
@@ -15,11 +15,7 @@ export async function cleanCsv(runner: SqlRunner, inPath: string, outPath: strin
         `SELECT COUNT(*)::INT AS "rowCountBefore" FROM ${source}`,
     )
 
-    const columns = await runner.all(`DESCRIBE SELECT * FROM ${source}`)
-    const columnNames = columns.map((c) => String(c.column_name))
-    const columnTypes = new Map(
-        columns.map((c) => [String(c.column_name), String(c.column_type)]),
-    )
+    const { names: columnNames, types: columnTypes } = await describeColumns(runner, source)
 
     const selectParts = columnNames.map((column) => {
         const lower = column.toLowerCase()

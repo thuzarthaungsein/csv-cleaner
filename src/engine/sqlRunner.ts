@@ -21,3 +21,14 @@ export async function scalar(runner: SqlRunner, sql: string): Promise<number> {
     const [row] = await runner.all(sql)
     return Number(Object.values(row)[0] ?? 0)
 }
+
+export async function describeColumns(
+    runner: SqlRunner,
+    source: string,
+): Promise<{ names: string[], types: Map<string, string> }> {
+    const columns = await runner.all(`DESCRIBE SELECT * FROM ${source}`)
+    return {
+        names: columns.map((c) => String(c.column_name)),
+        types: new Map(columns.map((c) => [String(c.column_name), String(c.column_type)])),
+    }
+}

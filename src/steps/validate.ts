@@ -1,4 +1,4 @@
-import { quoteIdent, quoteLiteral, scalar, type SqlRunner } from "../engine/sqlRunner"
+import { describeColumns, quoteIdent, quoteLiteral, scalar, type SqlRunner } from "../engine/sqlRunner"
 
 export interface ValidationError {
     column: string
@@ -24,13 +24,7 @@ export async function validateCsv(runner: SqlRunner, filePath: string): Promise<
     const warnings: ValidationWarning[] = []
 
     const source = `read_csv_auto(${quoteLiteral(filePath)})`
-    const columns = await runner.all(
-        `DESCRIBE SELECT * FROM ${source}`,
-    )
-    const columnNames = columns.map((c) => String(c.column_name))
-    const columnTypes = new Map(
-        columns.map((c) => [String(c.column_name), String(c.column_type)]),
-    )
+    const { names: columnNames, types: columnTypes } = await describeColumns(runner, source)
 
     const rowCount = await scalar(runner, 
         `SELECT COUNT(*)::INT AS "rowCount" FROM ${source}`,
