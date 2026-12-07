@@ -30,6 +30,7 @@ const resultContainer = byId<HTMLDivElement>("resultContainer")
 const countryCachePromise = fetchCountryCache()
 let runnerPromise: Promise<SqlRunner> | null = null
 let selectedFile: File | null = null
+let isProcessing = false
 let charts: Array<{ destroy(): void }> = []
 let downloadUrls: string[] = []
 
@@ -59,24 +60,31 @@ function hideError() {
 }
 
 function setFile(file: File) {
-    selectedFile = file
+    if (isProcessing) return
     hideError()
-    dropzoneIdle.classList.add("hidden")
-    dropzoneSelected.classList.remove("hidden")
-    selectedFileName.textContent = file.name
-    selectedFileSize.textContent = `${formatFileSize(file.size)} · click to change`
-    dropzone.classList.remove(...HOVER_CLASSES)
-    dropzone.classList.add(...SELECTED_CLASSES)
+    dropzone.classList.remove(...HOVER_CLASSES, ...SELECTED_CLASSES)
 
     const sizeError = checkFileSize(file.size)
     if (sizeError) {
         selectedFile = null
+        dropzoneIdle.classList.remove("hidden")
+        dropzoneSelected.classList.add("hidden")
         showError(sizeError)
+    } else {
+        selectedFile = file
+        dropzoneIdle.classList.add("hidden")
+        dropzoneSelected.classList.remove("hidden")
+        selectedFileName.textContent = file.name
+        selectedFileSize.textContent = `${formatFileSize(file.size)} · click to change`
+        dropzone.classList.add(...SELECTED_CLASSES)
     }
     processButton.disabled = selectedFile === null
 }
 
 function setLoading(isLoading: boolean) {
+    isProcessing = isLoading
+    dropzone.setAttribute("aria-disabled", String(isLoading))
+    dropzone.classList.toggle("cursor-not-allowed", isLoading)
     processButton.disabled = isLoading || selectedFile === null
     processButtonSpinner.classList.toggle("hidden", !isLoading)
     processButtonText.textContent = isLoading ? "Processing…" : "Process"
@@ -139,7 +147,11 @@ function showResult(result: PipelineResult) {
     wireDownload("enriched", result.enrichment.enrichedCsv, result.downloadNames.enriched)
 }
 
-dropzone.addEventListener("click", () => fileInput.click())
+dropzone.addEventListener("click", () => {
+    if (!isProcessing) {
+        fileInput.click()
+    }
+})
 
 fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0]
@@ -151,6 +163,7 @@ fileInput.addEventListener("change", () => {
 
 dropzone.addEventListener("dragover", (event) => {
     event.preventDefault()
+    if (isProcessing) return
     dropzone.classList.add(...HOVER_CLASSES)
 })
 
@@ -170,7 +183,7 @@ dropzone.addEventListener("drop", (event) => {
 
 processButton.addEventListener("click", async () => {
     const file = selectedFile
-    if (!file) return
+    if (!file || isProcessing) return
     hideError()
     destroyCharts()
     revokeDownloads()

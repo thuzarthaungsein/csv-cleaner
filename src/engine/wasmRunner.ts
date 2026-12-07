@@ -8,10 +8,19 @@ export async function createWasmRunner(): Promise<SqlRunner> {
     )
     const worker = new Worker(workerUrl)
     const db = new duckdb.AsyncDuckDB(new duckdb.ConsoleLogger(duckdb.LogLevel.WARNING), worker)
-    // jsDelivr bundles are mvp/eh only, so there is no pthread worker and no COOP/COEP requirement
-    await db.instantiate(bundle.mainModule, null)
-    URL.revokeObjectURL(workerUrl)
-    const connection = await db.connect()
+    let connection: duckdb.AsyncDuckDBConnection
+    try {
+        // jsDelivr bundles are mvp/eh only, so there is no pthread worker and no COOP/COEP requirement
+        await db.instantiate(bundle.mainModule, null)
+        connection = await db.connect()
+        await connection.query("SET autoinstall_known_extensions = false")
+        await connection.query("SET autoload_known_extensions = false")
+    } catch (error) {
+        worker.terminate()
+        throw error
+    } finally {
+        URL.revokeObjectURL(workerUrl)
+    }
 
     return {
         all: async (sql) => {

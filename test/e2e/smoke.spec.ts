@@ -23,6 +23,8 @@ test("processes a CSV in the browser and sends no file data over the network", a
 
     await page.goto("/")
     await expect(page.getByText(PROMISE_COPY)).toBeVisible()
+    expect(await page.evaluate(() => document.compatMode)).toBe("CSS1Compat")
+    expect(await page.locator("body").innerText()).not.toContain("return `")
 
     await processFile(page, "test/fixtures/with_country.csv")
     await expect(page.getByRole("heading", { name: "Summary" })).toBeVisible()
@@ -56,7 +58,6 @@ test("processes a CSV in the browser and sends no file data over the network", a
         }
         expect(ALLOWED_HOSTS, `unexpected host ${url.hostname}`).toContain(url.hostname)
     }
-    console.log("request hosts:", [...new Set(requests.map((r) => new URL(r.url()).protocol === "blob:" ? "blob:" : new URL(r.url()).hostname))].join(", "))
 
     expect(await page.title()).toBe("CSV Cleaner")
 })
@@ -91,6 +92,23 @@ test("a file over 100 MB is rejected before processing", async ({ page }, testIn
     await page.setInputFiles("#fileInput", bigPath)
     await expect(page.locator("#errorBannerMessage")).toContainText("supports files up to 100 MB")
     await expect(page.locator("#processButton")).toBeDisabled()
+    await expect(page.locator("#dropzoneSelected")).toBeHidden()
+    await expect(page.locator("#dropzoneIdle")).toBeVisible()
+})
+
+test("selecting another file while processing does not start a second run", async ({ page }) => {
+    await page.goto("/")
+    await processFile(page, "test/fixtures/with_country.csv")
+    await expect(page.locator("#processButton")).toBeDisabled()
+
+    await page.setInputFiles("#fileInput", "test/fixtures/valid.csv")
+    await expect(page.locator("#processButton")).toBeDisabled()
+    await page.locator("#processButton").click({ force: true })
+
+    await expect(page.getByRole("heading", { name: "Summary" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Summary" })).toHaveCount(1)
+    await expect(page.locator("#resultContainer").getByText("with_country.csv", { exact: true })).toBeVisible()
+    await expect(page.locator("#resultContainer").getByText("valid.csv", { exact: true })).toHaveCount(0)
 })
 
 test("an HTML-like file name is shown escaped and not put in the title", async ({ page }) => {
