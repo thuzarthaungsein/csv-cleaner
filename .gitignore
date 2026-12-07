@@ -5,3 +5,5 @@ outputs/
 .DS_Store
 dist/
 .mcp.local.json
+test-results/
+playwright-report/

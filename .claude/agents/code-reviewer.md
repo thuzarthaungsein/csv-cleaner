@@ -17,14 +17,16 @@ You are a senior code reviewer for this CSV cleaner ETL project.
 
 ### Architecture
 
-- Handlers are thin — no business logic in routes/
-- Business logic in services/ only
-- DB operations only in repositories/ — never in routes or services
-- Pipeline order respected: validate → clean → enrich → save
+- Steps in `src/steps/` run SQL only through `SqlRunner`
+- `pipeline.ts` orchestrates the steps
+- `report.ts` is pure (no DOM, no I/O)
+- Only `main.ts` touches the DOM
+- Pipeline order respected: validate → clean → enrich
+- No `fetch`/`XMLHttpRequest`/`sendBeacon` carrying file data
+- No file data in `document.title` or the URL
 
 ### Code quality
 
-- No hardcoded secrets or connection strings
 - No console.log in production paths
 - Functions are single-responsibility
 - No duplicate logic across files
@@ -32,14 +34,14 @@ You are a senior code reviewer for this CSV cleaner ETL project.
 ### TypeScript
 
 - No implicit `any` types
-- Return types declared on all service functions
+- Return types declared on all step and pipeline functions
 - Error cases handled with typed responses
 
 ### Security
 
 - No secrets in code or comments
 - Input validated before processing
-- File paths sanitized before DuckDB reads them
+- File names and CSV values never interpolated unquoted into SQL
 
 ## Output format
 

@@ -1,357 +1,98 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { Hono } from "hono"
-import { buildReportRoute } from "../src/routes/report.js"
-import { createJob, completeJob } from "../src/repositories/job.js"
-import { mkdir, writeFile, rm } from "node:fs/promises"
+import { renderReport } from "../src/report"
+import type { PipelineResult } from "../src/pipeline"
 
-test("GET /report/:id returns 404 for missing job", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const res = await app.request("/report/999999")
-    assert.equal(res.status, 404)
-})
-
-test("GET /report/:id renders status banner for a pending job", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const job = await createJob("pending_job.csv")
-
-    const res = await app.request(`/report/${job.id}`)
-    const html = await res.text()
-    assert.equal(res.status, 200)
-    assert.ok(html.includes("pending"))
-    assert.ok(!html.includes("Chart("))
-})
-
-test("GET /report/:id escapes HTML-dangerous filenames", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const job = await createJob("<script>alert(1)</script>.csv")
-
-    const res = await app.request(`/report/${job.id}`)
-    const html = await res.text()
-    assert.equal(res.status, 200)
-    assert.ok(!html.includes("<script>alert(1)</script>"))
-    assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"))
-})
-
-test("GET /report/:id renders charts and summary table for a done job", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const job = await createJob("done_job.csv")
-    await completeJob(job.id, {
-        rowCountBefore: 10,
-        rowCountAfter: 8,
-        enrichedApi: "restcountries.com/v3.1",
-        enrichedColumns: ["region", "cca3"],
-        skippedRows: 1,
-        outputPath: "outputs/done_job_cleaned.csv",
-        enrichedOutputPath: "outputs/done_job_cleaned_enriched.csv",
-        validationFindings: { errors: [], warnings: [] },
-    })
-
-    const res = await app.request(`/report/${job.id}`)
-    const html = await res.text()
-    assert.equal(res.status, 200)
-    assert.ok(html.includes("done_job.csv"))
-    assert.ok(html.includes("Chart("))
-    assert.ok(html.includes("tailwindcss"))
-})
-
-test("GET /report/:id includes a download link for a done job", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const job = await createJob("downloadable_job.csv")
-    await completeJob(job.id, {
-        rowCountBefore: 10,
-        rowCountAfter: 8,
-        enrichedApi: "mledoze/countries",
-        enrichedColumns: ["region", "cca3"],
-        skippedRows: 1,
-        outputPath: "outputs/downloadable_job_cleaned.csv",
-        enrichedOutputPath: "outputs/downloadable_job_cleaned_enriched.csv",
-        validationFindings: { errors: [], warnings: [] },
-    })
-
-    const res = await app.request(`/report/${job.id}`)
-    const html = await res.text()
-    assert.equal(res.status, 200)
-    assert.ok(html.includes(`/report/${job.id}/download`))
-    assert.ok(html.includes("Download Cleaned CSV"))
-    assert.ok(html.includes(`/report/${job.id}/download/enriched`))
-    assert.ok(html.includes("Download Enriched CSV"))
-})
-
-test("GET /report/:id shows not-enriched message instead of a misleading coverage chart", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const job = await createJob("no_country_job.csv")
-    await completeJob(job.id, {
-        rowCountBefore: 10,
-        rowCountAfter: 8,
-        enrichedApi: null,
-        enrichedColumns: [],
-        skippedRows: 0,
-        outputPath: "outputs/no_country_job_cleaned.csv",
-        enrichedOutputPath: null,
-        validationFindings: { errors: [], warnings: [] },
-    })
-
-    const res = await app.request(`/report/${job.id}`)
-    const html = await res.text()
-    assert.equal(res.status, 200)
-    assert.ok(html.includes("Not enriched (no country column detected)"))
-    assert.ok(!html.includes("coverageChart"))
-})
-
-test("GET /report/:id/download returns 404 for missing job", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const res = await app.request("/report/999999/download")
-    assert.equal(res.status, 404)
-})
-
-test("GET /report/:id/download returns 400 for a job that is not done", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const job = await createJob("pending_download.csv")
-
-    const res = await app.request(`/report/${job.id}/download`)
-    assert.equal(res.status, 400)
-})
-
-test("GET /report/:id/download/enriched returns 400 when the job completed without enrichment", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const job = await createJob("no_enrichment_download.csv")
-    await completeJob(job.id, {
-        rowCountBefore: 3,
-        rowCountAfter: 3,
-        enrichedApi: null,
-        enrichedColumns: [],
-        skippedRows: 0,
-        outputPath: "outputs/no_enrichment_download_cleaned.csv",
-        enrichedOutputPath: null,
-        validationFindings: { errors: [], warnings: [] },
-    })
-
-    const res = await app.request(`/report/${job.id}/download/enriched`)
-    assert.equal(res.status, 400)
-})
-
-test("GET /report/:id/download streams the output file with correct headers", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    await mkdir("outputs", { recursive: true })
-    const outputPath = "outputs/download_test_cleaned.csv"
-    await writeFile(outputPath, "id,name\n1,Alice\n")
-
-    const job = await createJob("download_test.csv")
-    await completeJob(job.id, {
-        rowCountBefore: 1,
-        rowCountAfter: 1,
-        enrichedApi: "mledoze/countries",
-        enrichedColumns: ["region", "cca3"],
-        skippedRows: 0,
-        outputPath,
-        enrichedOutputPath: "outputs/download_test_enriched.csv",
-        validationFindings: { errors: [], warnings: [] },
-    })
-
-    try {
-        const res = await app.request(`/report/${job.id}/download`)
-        assert.equal(res.status, 200)
-        assert.equal(res.headers.get("content-type"), "text/csv")
-        assert.ok(res.headers.get("content-disposition")?.includes("download_test_cleaned.csv"))
-        const body = await res.text()
-        assert.equal(body, "id,name\n1,Alice\n")
-    } finally {
-        await rm(outputPath, { force: true })
-    }
-})
-
-test("GET /report/:id/download returns 404 when the output file is missing from disk", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const job = await createJob("missing_output.csv")
-    await completeJob(job.id, {
-        rowCountBefore: 1,
-        rowCountAfter: 1,
-        enrichedApi: null,
-        enrichedColumns: [],
-        skippedRows: 0,
-        outputPath: "outputs/this_file_does_not_exist_cleaned.csv",
-        enrichedOutputPath: null,
-        validationFindings: { errors: [], warnings: [] },
-    })
-
-    const res = await app.request(`/report/${job.id}/download`)
-    assert.equal(res.status, 404)
-})
-
-test("GET /report/:id/fragment returns 404 for missing job", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const res = await app.request("/report/999999/fragment")
-    assert.equal(res.status, 404)
-})
-
-test("GET /report/:id/fragment returns 400 for a job that is not done", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const job = await createJob("pending_fragment.csv")
-
-    const res = await app.request(`/report/${job.id}/fragment`)
-    assert.equal(res.status, 400)
-})
-
-test("GET /report/:id/fragment returns html and chartData for a done job", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const job = await createJob("fragment_job.csv")
-    await completeJob(job.id, {
-        rowCountBefore: 10,
-        rowCountAfter: 8,
-        enrichedApi: "mledoze/countries",
-        enrichedColumns: ["region", "cca3"],
-        skippedRows: 1,
-        outputPath: "outputs/fragment_job_cleaned.csv",
-        enrichedOutputPath: "outputs/fragment_job_cleaned_enriched.csv",
-        validationFindings: { errors: [], warnings: [] },
-    })
-
-    const res = await app.request(`/report/${job.id}/fragment`)
-    assert.equal(res.status, 200)
-    const body = await res.json()
-    assert.ok(body.html.includes("fragment_job.csv"))
-    assert.ok(body.html.includes("Download Cleaned CSV"))
-    assert.ok(body.html.includes("coverageChart"))
-    assert.deepEqual(body.chartData, {
-        rowBefore: 10,
-        rowAfter: 8,
-        wasEnriched: true,
-        coverage: 88,
-    })
-})
-
-test("GET /report/:id/fragment reflects not-enriched jobs in chartData", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const job = await createJob("fragment_not_enriched.csv")
-    await completeJob(job.id, {
-        rowCountBefore: 10,
-        rowCountAfter: 8,
-        enrichedApi: null,
-        enrichedColumns: [],
-        skippedRows: 0,
-        outputPath: "outputs/fragment_not_enriched_cleaned.csv",
-        enrichedOutputPath: null,
-        validationFindings: { errors: [], warnings: [] },
-    })
-
-    const res = await app.request(`/report/${job.id}/fragment`)
-    assert.equal(res.status, 200)
-    const body = await res.json()
-    assert.ok(!body.html.includes("coverageChart"))
-    assert.ok(body.html.includes("Not enriched (no country column detected)"))
-    assert.deepEqual(body.chartData, {
-        rowBefore: 10,
-        rowAfter: 8,
-        wasEnriched: false,
-        coverage: 0,
-    })
-})
-
-test("GET /report/:id shows validation error and warning rows when findings are present", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
-
-    const job = await createJob("findings_job.csv")
-    await completeJob(job.id, {
+function makeResult(overrides: Partial<PipelineResult> = {}): PipelineResult {
+    return {
+        fileName: "people.csv",
+        validation: { valid: true, rowCount: 5, errors: [], warnings: [] },
         rowCountBefore: 5,
-        rowCountAfter: 4,
-        enrichedApi: null,
-        enrichedColumns: [],
-        skippedRows: 0,
-        outputPath: "outputs/findings_job_cleaned.csv",
-        enrichedOutputPath: null,
-        validationFindings: {
-            errors: [{ column: "*", issue: "duplicate_row", count: 2 }],
-            warnings: [{ column: "signup_date", issue: "type_mismatch" }],
+        rowCountAfter: 3,
+        cleanedCsv: new Uint8Array(),
+        enrichment: {
+            enriched: true,
+            enrichedColumns: ["region", "cca3"],
+            matchedRows: 2,
+            skippedRows: 1,
+            enrichedCsv: new Uint8Array(),
         },
-    })
+        downloadNames: { cleaned: "people_cleaned.csv", enriched: "people_cleaned_enriched.csv" },
+        ...overrides,
+    }
+}
 
-    const res = await app.request(`/report/${job.id}`)
-    const html = await res.text()
-    assert.equal(res.status, 200)
-    assert.ok(html.includes("Duplicate rows found"))
-    assert.ok(html.includes("text-red-600"))
-    assert.ok(html.includes("signup_date"))
-    assert.ok(html.includes("text-amber-600"))
+const notEnriched: PipelineResult["enrichment"] = {
+    enriched: false,
+    enrichedColumns: [],
+    matchedRows: 0,
+    skippedRows: 0,
+    enrichedCsv: null,
+}
+
+test("renderReport shows file name, row counts, enriched columns and skipped rows", () => {
+    const { html, chartData } = renderReport(makeResult())
+
+    assert.ok(html.includes("people.csv"))
+    assert.ok(html.includes(">5<"))
+    assert.ok(html.includes(">3<"))
+    assert.ok(html.includes("region, cca3"))
+    assert.ok(html.includes(">1<"))
+    assert.ok(html.includes('data-download="cleaned"'))
+    assert.ok(html.includes('data-download="enriched"'))
+    assert.ok(!html.includes("/report/"))
+    assert.deepEqual(chartData, { rowBefore: 5, rowAfter: 3, wasEnriched: true, coverage: 67 })
 })
 
-test("GET /report/:id shows no findings rows when validation_findings is null", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
+test("renderReport escapes HTML-dangerous file names", () => {
+    const { html } = renderReport(makeResult({ fileName: "<img src=x onerror=alert(1)>.csv" }))
 
-    const job = await createJob("clean_job.csv")
-    await completeJob(job.id, {
-        rowCountBefore: 3,
-        rowCountAfter: 3,
-        enrichedApi: null,
-        enrichedColumns: [],
-        skippedRows: 0,
-        outputPath: "outputs/clean_job_cleaned.csv",
-        enrichedOutputPath: null,
-        validationFindings: { errors: [], warnings: [] },
-    })
-
-    const res = await app.request(`/report/${job.id}`)
-    const html = await res.text()
-    assert.equal(res.status, 200)
-    assert.ok(!html.includes("Duplicate rows found"))
-    assert.ok(!html.includes("Empty column"));
-    assert.ok(!html.includes("type_mismatch"));
+    assert.ok(html.includes("&lt;img"))
+    assert.ok(!html.includes("<img src=x"))
 })
 
-test("GET /report/:id shows an empty_column finding with the column name", async () => {
-    const app = new Hono()
-    app.route("/report", buildReportRoute())
+test("renderReport shows validation error and warning rows with labels and column names", () => {
+    const { html } = renderReport(
+        makeResult({
+            validation: {
+                valid: false,
+                rowCount: 5,
+                errors: [{ column: "notes", issue: "empty_column", count: 5 }],
+                warnings: [{ column: "age", issue: "high_null_ratio", count: 3 }],
+            },
+        }),
+    )
 
-    const job = await createJob("empty_col_job.csv")
-    await completeJob(job.id, {
-        rowCountBefore: 3,
-        rowCountAfter: 3,
-        enrichedApi: null,
-        enrichedColumns: [],
-        skippedRows: 0,
-        outputPath: "outputs/empty_col_job_cleaned.csv",
-        enrichedOutputPath: null,
-        validationFindings: {
-            errors: [{ column: "notes", issue: "empty_column", count: 3 }],
-            warnings: [],
-        },
-    })
-
-    const res = await app.request(`/report/${job.id}`)
-    const html = await res.text()
-    assert.equal(res.status, 200)
     assert.ok(html.includes("Empty column"))
     assert.ok(html.includes("notes"))
+    assert.ok(html.includes("High null ratio"))
+    assert.ok(html.includes("age"))
+})
+
+test("renderReport shows the not-enriched message and no enriched download when enrichment skipped", () => {
+    const { html, chartData } = renderReport(makeResult({ enrichment: notEnriched }))
+
+    assert.ok(html.includes("Not enriched (no country column detected)"))
+    assert.ok(!html.includes('data-download="enriched"'))
+    assert.ok(html.includes("none"))
+    assert.equal(chartData.wasEnriched, false)
+    assert.equal(chartData.coverage, 0)
+})
+
+test("renderReport computes coverage as matched over rows after, rounded", () => {
+    const { chartData } = renderReport(makeResult({ rowCountAfter: 3 }))
+
+    assert.equal(chartData.coverage, 67)
+})
+
+test("renderReport reports 0 coverage for zero rows without NaN", () => {
+    const { html, chartData } = renderReport(
+        makeResult({
+            rowCountAfter: 0,
+            enrichment: { ...makeResult().enrichment, matchedRows: 0, skippedRows: 0 },
+        }),
+    )
+
+    assert.equal(chartData.coverage, 0)
+    assert.ok(!html.includes("NaN"))
 })
