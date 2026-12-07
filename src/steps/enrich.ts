@@ -34,7 +34,9 @@ export function buildCountryCache(countries: CountryRecord[]): Map<string, Count
 
 export async function fetchCountryCache(): Promise<Map<string, CountryRecord>> {
     try {
-        const response = await fetch("https://raw.githubusercontent.com/mledoze/countries/master/countries.json")
+        const response = await fetch("https://raw.githubusercontent.com/mledoze/countries/master/countries.json", {
+            signal: AbortSignal.timeout(10_000),
+        })
         if (!response.ok) {
             console.warn(`country data fetch failed with status ${response.status}; enrichment disabled`)
             return new Map()
@@ -116,7 +118,11 @@ export async function enrichCsv(
             ) TO ${quoteLiteral(outPath)} (HEADER, DELIMITER ',')
         `)
     } finally {
-        await runner.dropFile("lookup.csv")
+        try {
+            await runner.dropFile("lookup.csv")
+        } catch {
+            // cleanup must not mask the original error
+        }
     }
 
     return {
