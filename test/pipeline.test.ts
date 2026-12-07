@@ -31,7 +31,7 @@ test("runPipeline returns validation, row counts, and a cleaned CSV for dirty.cs
 
     assert.ok(result.rowCountBefore > result.rowCountAfter)
     assert.equal(headerOf(result.cleanedCsv), inputHeader)
-    assert.ok(result.validation)
+    assert.equal(result.validation.rowCount, result.rowCountBefore)
 })
 
 test("runPipeline cleaned CSV never contains enrichment columns", async () => {
@@ -50,11 +50,15 @@ test("runPipeline skips enrichment when the cache is empty", async () => {
 })
 
 test("runPipeline still completes and records findings for empty-column.csv and multi-duplicate.csv", async () => {
-    for (const fixture of ["empty-column.csv", "multi-duplicate.csv"]) {
-        const result = await run(fixture)
-        assert.ok(result.validation)
-        assert.ok(result.cleanedCsv.length > 0)
-    }
+    const emptyColumn = await run("empty-column.csv")
+    const emptyError = emptyColumn.validation.errors.find((e) => e.column === "notes" && e.issue === "empty_column")
+    assert.equal(emptyError?.count, 3)
+    assert.ok(emptyColumn.cleanedCsv.length > 0)
+
+    const multiDuplicate = await run("multi-duplicate.csv")
+    const dupError = multiDuplicate.validation.errors.find((e) => e.column === "*" && e.issue === "duplicate_row")
+    assert.equal(dupError?.count, 5)
+    assert.ok(multiDuplicate.cleanedCsv.length > 0)
 })
 
 test("runPipeline handles a header-only CSV", async () => {

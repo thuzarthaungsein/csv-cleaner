@@ -50,7 +50,7 @@ export async function runPipeline(
             try {
                 await runner.dropFile(name)
             } catch {
-                // file was never registered
+                // dropping a never-registered file throws; cleanup must not mask the original error
             }
         }
     }
