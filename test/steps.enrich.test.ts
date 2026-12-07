@@ -85,3 +85,29 @@ test("enrichCsv enriches country values containing commas and quotes and keeps r
         "3,Carol,France,Europe,FRA",
     ])
 })
+
+test("enrichCsv handles a file where no country matches the cache", async () => {
+    const { result, contents } = await runEnrich("test/fixtures/country_no_match.csv", buildCountryCache(FIXTURE_COUNTRIES))
+
+    assert.equal(result.matchedRows, 0)
+    assert.equal(result.skippedRows, 3)
+    assert.deepEqual(contents.trim().split("\n").slice(1), [
+        "1,Alice,Atlantis,,",
+        "2,Bob,Wakanda,,",
+        "3,Carol,Narnia,,",
+    ])
+})
+
+test("enrichCsv does not multiply rows for repeated, blank, unmatched, and case-variant countries", async () => {
+    const { result, contents } = await runEnrich("test/fixtures/country_mixed.csv", buildCountryCache(FIXTURE_COUNTRIES))
+
+    assert.equal(result.matchedRows, 3)
+    assert.equal(result.skippedRows, 2)
+    assert.deepEqual(contents.trim().split("\n").slice(1), [
+        "1,Alice,France,Europe,FRA",
+        "2,Bob,FRANCE,Europe,FRA",
+        "3,Carol,,,",
+        "4,Dan,Wakanda,,",
+        "5,Eve,France,Europe,FRA",
+    ])
+})

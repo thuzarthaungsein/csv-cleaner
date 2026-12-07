@@ -106,7 +106,11 @@ export async function enrichCsv(
                 FROM (
                     SELECT *, ROW_NUMBER() OVER () AS __rn FROM ${source}
                 ) AS src
-                LEFT JOIN read_csv_auto(${quoteLiteral(runner.path("lookup.csv"))}, all_varchar = true) AS lookup
+                LEFT JOIN read_csv(
+                    ${quoteLiteral(runner.path("lookup.csv"))},
+                    header = true, delim = ',', quote = '"', escape = '"',
+                    columns = {'__country': 'VARCHAR', 'region': 'VARCHAR', 'cca3': 'VARCHAR'}
+                ) AS lookup
                     ON CAST(src.${quotedCountry} AS VARCHAR) = lookup.__country
                 ORDER BY src.__rn
             ) TO ${quoteLiteral(outPath)} (HEADER, DELIMITER ',')
