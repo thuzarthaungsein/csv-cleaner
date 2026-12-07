@@ -16,3 +16,8 @@ export function quoteIdent(identifier: string): string {
 export function quoteLiteral(value: string): string {
     return `'${value.replaceAll("'", "''")}'`
 }
+
+export async function scalar(runner: SqlRunner, sql: string): Promise<number> {
+    const [row] = await runner.all(sql)
+    return Number(Object.values(row)[0] ?? 0)
+}

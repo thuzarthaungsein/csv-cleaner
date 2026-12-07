@@ -1,4 +1,4 @@
-import { quoteIdent, quoteLiteral, type SqlRunner } from "../engine/sqlRunner"
+import { quoteIdent, quoteLiteral, scalar, type SqlRunner } from "../engine/sqlRunner"
 
 export interface ValidationError {
     column: string
@@ -17,11 +17,6 @@ export interface ValidationResult {
     rowCount: number
     errors: ValidationError[]
     warnings: ValidationWarning[]
-}
-
-async function scalar(runner: SqlRunner, sql: string): Promise<number> {
-    const [row] = await runner.all(sql)
-    return Number(Object.values(row)[0] ?? 0)
 }
 
 export async function validateCsv(runner: SqlRunner, filePath: string): Promise<ValidationResult> {
