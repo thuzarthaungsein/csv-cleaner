@@ -1,16 +1,28 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { validateCsv } from "../src/services/validator.js"
+import { readFile } from "node:fs/promises"
+import { createNodeRunner } from "./helpers/nodeRunner"
+import { validateCsv } from "../src/steps/validate"
+
+async function validateFixture(name: string) {
+    const runner = await createNodeRunner()
+    try {
+        await runner.registerFile("input.csv", await readFile(`test/fixtures/${name}.csv`))
+        return await validateCsv(runner, runner.path("input.csv"))
+    } finally {
+        await runner.close()
+    }
+}
 
 test("validateCsv reports a clean file as valid with correct row count", async () => {
-    const result = await validateCsv("test/fixtures/valid.csv")
+    const result = await validateFixture("valid")
     assert.equal(result.valid, true)
     assert.equal(result.rowCount, 3)
     assert.deepEqual(result.errors, [])
 })
 
 test("validateCsv detects a fully-duplicate row and a date type mismatch", async () => {
-    const result = await validateCsv("test/fixtures/invalid.csv")
+    const result = await validateFixture("invalid")
     assert.equal(result.valid, false)
     assert.equal(result.rowCount, 5)
 
@@ -26,7 +38,7 @@ test("validateCsv detects a fully-duplicate row and a date type mismatch", async
 })
 
 test("validateCsv reports an empty_column error for a fully-empty column", async () => {
-    const result = await validateCsv("test/fixtures/empty-column.csv")
+    const result = await validateFixture("empty-column")
     assert.equal(result.valid, false)
 
     const emptyError = result.errors.find((e) => e.column === "notes" && e.issue === "empty_column")
@@ -38,7 +50,7 @@ test("validateCsv reports an empty_column error for a fully-empty column", async
 })
 
 test("validateCsv reports high_null_ratio warning when a column is more than half null but not fully empty", async () => {
-    const result = await validateCsv("test/fixtures/high-null.csv")
+    const result = await validateFixture("high-null")
     assert.equal(result.valid, true, "high_null_ratio is a warning, not an error")
 
     const warning = result.warnings.find((w) => w.column === "notes" && w.issue === "high_null_ratio")
@@ -47,7 +59,7 @@ test("validateCsv reports high_null_ratio warning when a column is more than hal
 })
 
 test("validateCsv reports numeric_mismatch warning when a VARCHAR column is mostly numeric-looking", async () => {
-    const result = await validateCsv("test/fixtures/numeric-mismatch.csv")
+    const result = await validateFixture("numeric-mismatch")
 
     const warning = result.warnings.find((w) => w.column === "score" && w.issue === "numeric_mismatch")
     assert.ok(warning, "expected a numeric_mismatch warning for score column")
@@ -55,7 +67,7 @@ test("validateCsv reports numeric_mismatch warning when a VARCHAR column is most
 })
 
 test("validateCsv sums duplicate row counts across multiple duplicate groups", async () => {
-    const result = await validateCsv("test/fixtures/multi-duplicate.csv")
+    const result = await validateFixture("multi-duplicate")
     assert.equal(result.valid, false)
 
     const dupError = result.errors.find((e) => e.column === "*" && e.issue === "duplicate_row")
