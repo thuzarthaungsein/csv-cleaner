@@ -69,3 +69,19 @@ test("enrichCsv leaves no lookup file registered after it runs", async () => {
 
     assert.equal(lookupLeft, false)
 })
+
+test("enrichCsv enriches country values containing commas and quotes and keeps row order", async () => {
+    const cache = buildCountryCache([
+        ...FIXTURE_COUNTRIES,
+        { name: 'Korea, Republic of "South"', cca2: "KR", cca3: "KOR", region: "Asia" },
+    ])
+    const { result, contents } = await runEnrich("test/fixtures/country_special_chars.csv", cache)
+
+    assert.equal(result.matchedRows, 3)
+    assert.equal(result.skippedRows, 0)
+    assert.deepEqual(contents.trim().split("\n").slice(1), [
+        "1,Alice,United States,Americas,USA",
+        '2,Bob,"Korea, Republic of ""South""",Asia,KOR',
+        "3,Carol,France,Europe,FRA",
+    ])
+})

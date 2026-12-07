@@ -1,4 +1,4 @@
-import { describeColumns, quoteIdent, quoteLiteral, type SqlRunner } from "../engine/sqlRunner"
+import { describeColumns, quoteIdent, quoteLiteral, scalar, type SqlRunner } from "../engine/sqlRunner"
 
 export interface CountryRecord {
     name: string
@@ -80,18 +80,22 @@ export async function enrichCsv(
         return NOT_ENRICHED
     }
 
-    const rows = await runner.all(
-        `SELECT ROW_NUMBER() OVER () AS __rn, ${quoteIdent(countryColumn)} AS __country FROM ${source}`,
+    const quotedCountry = quoteIdent(countryColumn)
+    const values = await runner.all(
+        `SELECT CAST(${quotedCountry} AS VARCHAR) AS __country, COUNT(*) AS __n
+         FROM ${source} WHERE ${quotedCountry} IS NOT NULL GROUP BY 1`,
     )
+    const totalRows = await scalar(runner, `SELECT COUNT(*)::INT AS "totalRows" FROM ${source}`)
 
     let matchedRows = 0
-    const lines = ["__rn,region,cca3"]
-    for (const row of rows) {
-        const match = cache.get(String(row.__country ?? "").toLowerCase())
+    const lines = ["__country,region,cca3"]
+    for (const row of values) {
+        const country = String(row.__country)
+        const match = cache.get(country.toLowerCase())
         if (match) {
-            matchedRows++
+            matchedRows += Number(row.__n)
+            lines.push([country, match.region, match.cca3].map(csvField).join(","))
         }
-        lines.push([String(row.__rn), match?.region ?? "", match?.cca3 ?? ""].map(csvField).join(","))
     }
 
     await runner.registerFile("lookup.csv", new TextEncoder().encode(lines.join("\n") + "\n"))
@@ -103,7 +107,7 @@ export async function enrichCsv(
                     SELECT *, ROW_NUMBER() OVER () AS __rn FROM ${source}
                 ) AS src
                 LEFT JOIN read_csv_auto(${quoteLiteral(runner.path("lookup.csv"))}, all_varchar = true) AS lookup
-                    ON src.__rn = CAST(lookup.__rn AS BIGINT)
+                    ON CAST(src.${quotedCountry} AS VARCHAR) = lookup.__country
                 ORDER BY src.__rn
             ) TO ${quoteLiteral(outPath)} (HEADER, DELIMITER ',')
         `)
@@ -115,6 +119,6 @@ export async function enrichCsv(
         enriched: true,
         enrichedColumns: ["region", "cca3"],
         matchedRows,
-        skippedRows: rows.length - matchedRows,
+        skippedRows: totalRows - matchedRows,
     }
 }
