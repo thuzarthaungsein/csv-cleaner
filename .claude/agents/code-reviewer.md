@@ -34,7 +34,7 @@ You are a senior code reviewer for this CSV cleaner ETL project.
 ### TypeScript
 
 - No implicit `any` types
-- Return types declared on all service functions
+- Return types declared on all step and pipeline functions
 - Error cases handled with typed responses
 
 ### Security

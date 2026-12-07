@@ -26,7 +26,7 @@ Never skip validation. Always run data-validate before cleaning.
 
 ## Skills
 
-- data-validate: `.claude/skills/data-validate.md` — run before any clean step
+- data-validate: `.claude/skills/data-validate/SKILL.md` — run before any clean step
 
 ## Agents
 
@@ -43,7 +43,7 @@ Never skip validation. Always run data-validate before cleaning.
 - CSV contents, file names and derived values must never be sent over the network
 - Never put file data in `document.title` or the URL
 - Enrichment is optional — skip gracefully if no country column detected in CSV
-- snake_case for DB fields, camelCase for variables, PascalCase for classes
+- snake_case for SQL/CSV column names, camelCase for variables, PascalCase for classes
 - 4 spaces indent, no semicolons, trailing commas allowed
 
 ## Do Not Touch
@@ -55,7 +55,7 @@ Never skip validation. Always run data-validate before cleaning.
 Skills and agents in `.claude/` are development-time blueprints for Claude Code.
 They are NOT imported or called at runtime.
 
-- data-validate.md → blueprint for `src/steps/validate.ts`
+- data-validate/SKILL.md → blueprint for `src/steps/validate.ts`
 - csv-data-normalizer.md → blueprint for `src/steps/clean.ts`
   Implement the logic described in each file as regular TypeScript services.
 

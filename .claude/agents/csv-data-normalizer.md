@@ -15,10 +15,13 @@ You are a data cleaning agent. When given a CSV file or API response data:
 4. Lowercase and trim columns whose name exactly matches `email`, `e_mail`, or `email_address` (case-insensitive) — not a substring match
 5. Deduplicate rows: full-row comparison (every column must match to count as a duplicate), not a single primary-key column
 6. Standardize nulls: empty strings → NULL
-7. Save cleaned output to `outputs/<original_name>_cleaned.csv`
-8. Update job status in PostgreSQL: set status = 'cleaned'
+7. Write cleaned output to the virtual file `cleaned.csv`; it is offered as a download named `<original>_cleaned.csv`
+
+Runtime implementation: `src/steps/clean.ts`.
 
 ## DuckDB pattern
+
+`input.csv` is the in-memory virtual file registered by `src/pipeline.ts`.
 
 ```sql
 COPY (
@@ -26,8 +29,8 @@ COPY (
     TRIM(name)       AS name,
     LOWER(TRIM(email)) AS email,
     CAST(date_col AS DATE) AS date_col
-  FROM read_csv_auto('uploads/<file>')
-) TO 'outputs/<file>_cleaned.csv' (HEADER, DELIMITER ',');
+  FROM read_csv_auto('input.csv')
+) TO 'cleaned.csv' (HEADER, DELIMITER ',');
 ```
 
 ## Rules
