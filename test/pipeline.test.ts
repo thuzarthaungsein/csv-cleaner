@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises"
 import { createNodeRunner } from "./helpers/nodeRunner"
 import { buildCountryCache } from "../src/steps/enrich"
 import type { CountryRecord } from "../src/steps/enrich"
-import { MAX_FILE_BYTES, checkFileSize, downloadNames, friendlyError, runPipeline } from "../src/pipeline"
+import { MAX_FILE_BYTES, checkFileSize, downloadNames, friendlyError, isCsvParseError, runPipeline } from "../src/pipeline"
 
 const FIXTURE_COUNTRIES: CountryRecord[] = [
     { name: "United States", cca2: "US", cca3: "USA", region: "Americas" },
@@ -112,6 +112,28 @@ test("friendlyError maps out-of-memory errors to the size message and parse erro
     assert.equal(friendlyError(new Error("boom")), "Something went wrong while processing your file.")
     assert.equal(friendlyError("boom"), "Something went wrong while processing your file.")
     assert.equal(friendlyError(undefined), "Something went wrong while processing your file.")
+})
+
+test("friendlyError maps WASM allocation and abort errors to the size message", () => {
+    const messages = [
+        "Array buffer allocation failed",
+        "RangeError: Maximum call stack size exceeded",
+        "RuntimeError: memory access out of bounds",
+        "Aborted(). Build with -sASSERTIONS for more info.",
+    ]
+    for (const message of messages) {
+        assert.ok(friendlyError(new Error(message)).includes("too large to process in your browser"), message)
+    }
+    assert.ok(friendlyError(new RangeError("Invalid typed array length")).includes("too large to process in your browser"))
+})
+
+test("isCsvParseError is true only for CSV parse errors", () => {
+    assert.equal(isCsvParseError(new Error("Invalid Input Error: CSV Error on Line: 1")), true)
+    assert.equal(isCsvParseError(new Error("Invalid unicode (byte sequence mismatch) detected")), true)
+    assert.equal(isCsvParseError(new Error("Out of Memory Error: x")), false)
+    assert.equal(isCsvParseError(new Error("Aborted()")), false)
+    assert.equal(isCsvParseError(new Error("boom")), false)
+    assert.equal(isCsvParseError("CSV Error"), false)
 })
 
 test("downloadNames strips the extension and appends the suffixes", () => {

@@ -1,6 +1,6 @@
 import { createWasmRunner } from "./engine/wasmRunner"
-import type { SqlRunner } from "./engine/sqlRunner"
-import { checkFileSize, friendlyError, runPipeline, type PipelineResult } from "./pipeline"
+import type { ClosableSqlRunner } from "./engine/sqlRunner"
+import { checkFileSize, friendlyError, isCsvParseError, runPipeline, type PipelineResult } from "./pipeline"
 import { renderReport, type ReportChartData } from "./report"
 import { fetchCountryCache } from "./steps/enrich"
 
@@ -9,6 +9,9 @@ declare const Chart: any
 
 const HOVER_CLASSES = ["border-indigo-700", "bg-indigo-50", "dark:border-indigo-500", "dark:bg-indigo-950/30"]
 const SELECTED_CLASSES = ["border-green-500", "bg-green-50", "dark:border-green-500", "dark:bg-green-950/30"]
+const ENGINE_LOAD_MESSAGE = "Couldn't load the processing engine. Check your internet connection or content blocker, then try again."
+
+class EngineLoadError extends Error {}
 
 function byId<T extends HTMLElement>(id: string): T {
     return document.getElementById(id) as T
@@ -28,20 +31,34 @@ const errorBannerMessage = byId<HTMLDivElement>("errorBannerMessage")
 const resultContainer = byId<HTMLDivElement>("resultContainer")
 
 const countryCachePromise = fetchCountryCache()
-let runnerPromise: Promise<SqlRunner> | null = null
+let runnerPromise: Promise<ClosableSqlRunner> | null = null
 let selectedFile: File | null = null
 let isProcessing = false
 let charts: Array<{ destroy(): void }> = []
 let downloadUrls: string[] = []
 
-function getRunner(): Promise<SqlRunner> {
+function getRunner(): Promise<ClosableSqlRunner> {
     if (!runnerPromise) {
-        runnerPromise = createWasmRunner()
-        runnerPromise.catch(() => {
+        runnerPromise = createWasmRunner().catch((error) => {
+            console.error(error)
             runnerPromise = null
+            throw new EngineLoadError("processing engine failed to load")
         })
     }
     return runnerPromise
+}
+
+// A mid-run abort or OOM can leave DuckDB unusable, so the next run must start a fresh engine
+async function discardRunner() {
+    const pending = runnerPromise
+    runnerPromise = null
+    if (!pending) return
+    try {
+        const runner = await pending
+        await runner.close()
+    } catch {
+        // the engine is being thrown away; a failure to close it changes nothing
+    }
 }
 
 function formatFileSize(bytes: number): string {
@@ -142,9 +159,17 @@ function wireDownload(kind: "cleaned" | "enriched", bytes: Uint8Array | null, fi
 function showResult(result: PipelineResult) {
     const { html, chartData } = renderReport(result)
     resultContainer.innerHTML = html
-    renderChartsInto(chartData)
     wireDownload("cleaned", result.cleanedCsv, result.downloadNames.cleaned)
     wireDownload("enriched", result.enrichment.enrichedCsv, result.downloadNames.enriched)
+    if (typeof Chart === "undefined") {
+        console.warn("Chart.js is unavailable; skipping charts")
+        return
+    }
+    try {
+        renderChartsInto(chartData)
+    } catch (error) {
+        console.error("chart rendering failed:", error)
+    }
 }
 
 dropzone.addEventListener("click", () => {
@@ -196,7 +221,14 @@ processButton.addEventListener("click", async () => {
         showResult(result)
     } catch (error) {
         console.error(error)
-        showError(friendlyError(error))
+        if (error instanceof EngineLoadError) {
+            showError(ENGINE_LOAD_MESSAGE)
+        } else {
+            if (!isCsvParseError(error)) {
+                await discardRunner()
+            }
+            showError(friendlyError(error))
+        }
     } finally {
         setLoading(false)
     }

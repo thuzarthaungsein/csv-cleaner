@@ -1,7 +1,7 @@
 import * as duckdb from "@duckdb/duckdb-wasm"
-import type { Row, SqlRunner } from "./sqlRunner"
+import type { ClosableSqlRunner, Row } from "./sqlRunner"
 
-export async function createWasmRunner(): Promise<SqlRunner> {
+export async function createWasmRunner(): Promise<ClosableSqlRunner> {
     const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles())
     const workerUrl = URL.createObjectURL(
         new Blob([`importScripts(${JSON.stringify(bundle.mainWorker)});`], { type: "text/javascript" }),
@@ -36,5 +36,6 @@ export async function createWasmRunner(): Promise<SqlRunner> {
             await db.dropFile(name)
         },
         path: (name) => name,
+        close: () => db.terminate(),
     }
 }

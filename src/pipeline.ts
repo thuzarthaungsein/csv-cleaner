@@ -64,12 +64,24 @@ export function checkFileSize(sizeBytes: number): string | null {
     return `This file is ${megabytes} MB. CSV Cleaner works in your browser and supports files up to 100 MB. Try splitting the file.`
 }
 
+function errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : ""
+}
+
+function isOutOfMemoryError(error: unknown): boolean {
+    return /out of memory|allocation failed|RangeError|memory access out of bounds|Aborted/i.test(errorMessage(error))
+        || error instanceof RangeError
+}
+
+export function isCsvParseError(error: unknown): boolean {
+    return !isOutOfMemoryError(error) && /csv error|could not convert|invalid unicode|sniff/i.test(errorMessage(error))
+}
+
 export function friendlyError(error: unknown): string {
-    const message = error instanceof Error ? error.message : ""
-    if (/out of memory/i.test(message)) {
+    if (isOutOfMemoryError(error)) {
         return "This file is too large to process in your browser. Try splitting it into smaller files."
     }
-    if (/csv error|could not convert|invalid unicode|sniff/i.test(message)) {
+    if (isCsvParseError(error)) {
         return "We couldn't read this file as a CSV. Check that it's a comma-separated file with a header row."
     }
     return "Something went wrong while processing your file."

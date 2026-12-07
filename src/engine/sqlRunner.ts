@@ -9,6 +9,8 @@ export interface SqlRunner {
     path(name: string): string
 }
 
+export type ClosableSqlRunner = SqlRunner & { close(): Promise<void> }
+
 export function quoteIdent(identifier: string): string {
     return `"${identifier.replaceAll('"', '""')}"`
 }
