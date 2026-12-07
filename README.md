@@ -27,7 +27,7 @@ Nothing is uploaded. The page loads libraries from public CDNs and a public coun
 
 The app supports both light and dark mode (see [step 1](#1-open-the-site) below).
 
-### Landing page — upload form
+### Landing page — choose a file
 
 _These screenshots predate the browser-only version, which renamed the button from "Upload" to "Process"._
 
@@ -36,7 +36,7 @@ _These screenshots predate the browser-only version, which renamed the button fr
 | Desktop | ![Landing page — light desktop](screenshots/light-desktop-0.png) | ![Landing page — dark desktop](screenshots/dark-desktop-0.png) |
 | Mobile  | ![Landing page — light mobile](screenshots/light-mobile-0.png)   | ![Landing page — dark mobile](screenshots/dark-mobile-0.png)   |
 
-### After upload — summary report and charts
+### After processing — summary report and charts
 
 | View    | Light                                                       | Dark                                                     |
 | ------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -104,7 +104,7 @@ The page updates (no reload, no new tab) to show:
 - **Two charts**: one comparing row counts before and after cleaning, and one
   showing what percentage of rows were successfully enriched (if applicable)
 - A **"Download Cleaned CSV" button** — click it to save the finished file to
-  your computer, with only the columns from your original upload
+  your computer, with only the columns from your original file
 - A **"Download Enriched CSV" button**, shown only if country enrichment ran
   — the same file plus the added region and ISO code columns
 

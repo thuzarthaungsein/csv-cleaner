@@ -21,23 +21,32 @@ Runtime implementation: `src/steps/clean.ts`.
 
 ## DuckDB pattern
 
-`input.csv` is the in-memory virtual file registered by `src/pipeline.ts`.
+`input.csv` is the in-memory virtual file registered by `src/pipeline.ts`. `src/steps/clean.ts` is the
+source of truth; it builds the column list from `DESCRIBE` and produces SQL shaped like this:
 
 ```sql
 COPY (
-  SELECT DISTINCT
-    TRIM(name)       AS name,
-    LOWER(TRIM(email)) AS email,
-    CAST(date_col AS DATE) AS date_col
-  FROM read_csv_auto('input.csv')
+  SELECT name, email, signup_date
+  FROM (
+    SELECT
+      NULLIF(TRIM(name), '')               AS name,
+      NULLIF(LOWER(TRIM(email)), '')       AS email,       -- only for exact names email / e_mail / email_address
+      TRY_CAST(TRIM(signup_date) AS DATE)  AS signup_date, -- VARCHAR columns whose name contains "date"
+      ROW_NUMBER() OVER () AS __rn
+    FROM read_csv_auto('input.csv')
+  )
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY name, email, signup_date ORDER BY __rn) = 1
+  ORDER BY __rn
 ) TO 'cleaned.csv' (HEADER, DELIMITER ',');
 ```
 
+Non-VARCHAR columns pass through unchanged. Dedupe keeps the first occurrence and preserves input order.
+
 ## Rules
 
-- Never overwrite the source upload
-- Always log row count before and after dedup
-- Validation now gates the pipeline: if validate reports the CSV invalid, the job fails before clean ever runs
+- Never modify the file the user picked
+- Report row counts before/after in the result (no console logging)
+- Validation findings never stop processing; they are shown in the report.
 
 For API response data:
 
