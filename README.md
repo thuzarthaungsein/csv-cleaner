@@ -1,20 +1,35 @@
 # CSV Cleaner
 
-**Live:** https://csv-cleaner-qrqn.onrender.com/
+**Live:** _(updated in Task 9)_
+
+Your CSV is processed entirely in your browser. We never see your data. No account required.
 
 ## What is this?
 
 CSV Cleaner is a free, browser-based tool that takes a messy CSV file and gives
 you back a cleaned-up version — plus a visual report showing what changed.
 
-No installation, no account, no command line. Just open the site, upload a
+Processing happens on your device: your file is never uploaded to a server.
+
+No installation, no account, no command line. Just open the site, pick a
 file, and see the results.
+
+## How it works
+
+```
+Your browser
+  pick CSV → size check → DuckDB-WASM: validate → clean → enrich (optional)
+           → report + charts → download cleaned / enriched CSV
+Nothing is uploaded. The page loads libraries from public CDNs and a public country list.
+```
 
 ## Screenshots
 
 The app supports both light and dark mode (see [step 1](#1-open-the-site) below).
 
 ### Landing page — upload form
+
+_These screenshots predate the browser-only version, which renamed the button from "Upload" to "Process"._
 
 | View    | Light                                                        | Dark                                                      |
 | ------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -30,7 +45,7 @@ The app supports both light and dark mode (see [step 1](#1-open-the-site) below)
 
 ## What you get
 
-When you upload a CSV, the tool automatically:
+When you process a CSV, the tool automatically:
 
 1. **Checks your data for problems** — empty columns, mostly-empty columns,
    duplicate rows, and columns that look like they should be numbers or dates
@@ -47,14 +62,14 @@ When you upload a CSV, the tool automatically:
    with only your original columns. If enrichment ran, a second button lets
    you download an enriched version with the added region/ISO columns.
 
-You can upload as many files as you like, one at a time.
+You can process as many files as you like, one at a time.
 
 ## Step by Step
 
 ### 1. Open the site
 
-Go to **https://csv-cleaner-qrqn.onrender.com/** in any web browser (Chrome, Safari, Firefox, Edge —
-no extensions or sign-in needed).
+Open the site in any web browser (Chrome, Safari, Firefox, Edge — no extensions
+or sign-in needed).
 
 The site automatically matches your device's light or dark mode setting — there's
 no in-app switch, it just follows whatever your OS/browser is already set to.
@@ -68,7 +83,7 @@ You'll see a dashed box in the middle of the page. Either:
 
 Once a file is selected, the box turns green and shows the filename and size.
 
-### 3. Click "Upload"
+### 3. Click "Process"
 
 The button becomes active once a file is selected. Click it. You'll see a
 spinner and "Processing..." while the tool checks and cleans your file — this
@@ -96,15 +111,15 @@ The page updates (no reload, no new tab) to show:
 ### 5. If something goes wrong
 
 A red error message appears on the same page only if something genuinely
-prevents processing — for example the server couldn't read the uploaded
-file. Data-quality issues in your CSV (duplicate rows, an empty column, and
-so on) do **not** stop processing — they're cleaned where possible and shown
-as findings in the report instead (see step 4). The Upload button becomes
-available again after either outcome so you can try another file.
+prevents processing — for example the file is over the size limit or can't be
+read as a CSV. Data-quality issues in your CSV (duplicate rows, an empty
+column, and so on) do **not** stop processing — they're cleaned where possible
+and shown as findings in the report instead (see step 4). The Process button
+becomes available again after either outcome so you can try another file.
 
-### 6. Upload another file
+### 6. Process another file
 
-No need to reload the page. Just select a new file and click Upload again.
+No need to reload the page. Just select a new file and click Process again.
 
 ## What kind of CSV file works best?
 
@@ -121,16 +136,46 @@ outright. A few things to know:
 - **Country enrichment** only happens automatically if one of your columns is
   named something like `country`, `country_name`, `country_code`, `iso_code`,
   `iso2`, or `iso3` and contains country names or ISO codes.
-- There's no file size limit built into the tool itself, but very large files
-  will simply take longer to process.
+- Files up to **100 MB** are supported. Larger files are rejected with a
+  message suggesting you split the file. Big files take longer to process
+  because everything runs on your device.
 
-## A note on file storage
+## Privacy
 
-This is a demo deployment. Uploaded files and cleaned results are **not
-stored permanently** — if the server restarts (which can happen automatically
-on the free hosting tier after periods of inactivity), previously uploaded
-files and their reports are not preserved. Always download your cleaned CSV
-right away if you want to keep it.
+Your file is read and processed on your device and is never uploaded. To work,
+this page loads open-source libraries from public CDNs and a public country
+list, and counts page visits anonymously. None of these receive your file.
+Results stay in this tab; refreshing the page clears them.
+
+Page-view counting uses GoatCounter, which counts page views only. No CSV
+contents, file names, or values derived from them are ever sent.
+
+## Run it locally
+
+```
+npm install
+npm run dev
+```
+
+Other commands:
+
+```
+npm test                                          # unit tests (Node DuckDB)
+npx playwright install chromium && npm run test:e2e   # browser smoke tests
+npm run build                                     # production build into dist/
+npm run preview                                   # serve the production build
+```
+
+The end-to-end tests need internet access for the CDNs. To run the smoke tests
+against a deployed site: `PLAYWRIGHT_BASE_URL=<url> npx playwright test`.
+
+No environment variables are needed.
+
+## Deploy
+
+CSV Cleaner is a static site. Deploy it on Vercel with the Vite preset (build
+command `npm run build`, output directory `dist`). No environment variables
+are needed.
 
 ## Questions or issues?
 

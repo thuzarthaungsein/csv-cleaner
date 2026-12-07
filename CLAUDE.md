@@ -1,25 +1,26 @@
 # csv-cleaner
 
-Hono + TypeScript ETL API. Uploads CSV → validates → cleans → enriches → serves chart report.
+Static Vite + TypeScript site. Runs entirely in the browser on DuckDB-WASM: picks CSV → validates → cleans → enriches → shows chart report.
 
 ## Commands
 
 - Dev: `npm run dev`
 - Build: `npm run build`
-- Start: `npm start`
-- DB up: `docker compose up -d`
-- DB shell: `docker exec -it csv_cleaner_db psql -U csv_user -d csv_cleaner`
+- Preview: `npm run preview`
+- Test (unit, Node DuckDB): `npm test`
+- Test (e2e, Playwright): `npm run test:e2e`
 
 ## Architecture
 
-- Handlers in `src/routes/` — thin only, no business logic
-- Business logic in `src/services/` — validator, cleaner, enricher
-- DB operations in `src/repositories/job.ts` only — never query DB from routes or services directly
-- Pipeline orchestration in `src/agents/dataCleaner.ts`
+- SQL steps in `src/steps/` — validate, clean, enrich; run SQL only through `SqlRunner`
+- Runners in `src/engine/` — `SqlRunner` implementations (DuckDB-WASM in the browser, Node DuckDB in tests)
+- Pipeline orchestration in `src/pipeline.ts`
+- Report building in `src/report.ts` — pure, no DOM
+- `src/main.ts` — the only DOM code
 
 ## ETL Pipeline Order
 
-1. validate (data-validate skill) → 2. clean (csv-data-normalizer agent) → 3. enrich → 4. save job → 5. report
+1. validate (data-validate skill) → 2. clean (csv-data-normalizer agent) → 3. enrich → 4. report
 
 Never skip validation. Always run data-validate before cleaning.
 
@@ -39,25 +40,23 @@ Never skip validation. Always run data-validate before cleaning.
 
 ## Key Rules
 
-- Never overwrite source uploads in `uploads/` — write cleaned output to `outputs/` only
-- Never hardcode secrets — always read from `process.env`
+- CSV contents, file names and derived values must never be sent over the network
+- Never put file data in `document.title` or the URL
 - Enrichment is optional — skip gracefully if no country column detected in CSV
 - snake_case for DB fields, camelCase for variables, PascalCase for classes
 - 4 spaces indent, no semicolons, trailing commas allowed
 
 ## Do Not Touch
 
-- `init.sql` — DB schema source of truth, don't modify without discussion
-- `.env` — never commit, never hardcode values from it
-- `uploads/` — raw source files, never mutate
+- The File the user picks — never modify it
 
 ## Skills and Agents — important note
 
 Skills and agents in `.claude/` are development-time blueprints for Claude Code.
 They are NOT imported or called at runtime.
 
-- data-validate.md → blueprint for validator.ts
-- csv-data-normalizer.md → blueprint for cleaner.ts
+- data-validate.md → blueprint for `src/steps/validate.ts`
+- csv-data-normalizer.md → blueprint for `src/steps/clean.ts`
   Implement the logic described in each file as regular TypeScript services.
 
 ## Workflow rule
@@ -79,5 +78,5 @@ README.md must include:
 
 - Project overview and ETL pipeline diagram
 - Setup instructions with exact commands
-- curl examples for every endpoint
-- Environment variables table
+- Local run commands
+- Privacy section
