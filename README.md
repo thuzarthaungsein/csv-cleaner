@@ -177,6 +177,10 @@ CSV Cleaner is a static site. Deploy it on Vercel with the Vite preset (build
 command `npm run build`, output directory `dist`). No environment variables
 are needed.
 
+`vercel.json` sets the install command to `npm ci --ignore-scripts`. Without
+it, Vercel compiles the Node DuckDB package (used only by the unit tests) from
+source and exceeds the 45-minute build limit.
+
 ## Questions or issues?
 
 This is a demo project. If something doesn't work as described above, the
