@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises"
 import { expect, test, type Page, type Request } from "@playwright/test"
 
-const PROMISE_COPY = "Your CSV is processed entirely in your browser. We never see your data. No account required."
+const PROMISE_COPY = "Your CSV never leaves your browser. We can't see your data, and no account is needed."
 const OWN_HOST = new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4173").hostname
 const ALLOWED_HOSTS = [
     OWN_HOST,
@@ -24,6 +24,7 @@ test("processes a CSV in the browser and sends no file data over the network", a
 
     await page.goto("/")
     await expect(page.getByText(PROMISE_COPY)).toBeVisible()
+    await expect(page.getByText("Stays on your device. Never uploaded.")).toBeVisible()
     expect(await page.evaluate(() => document.compatMode)).toBe("CSS1Compat")
     expect(await page.locator("body").innerText()).not.toContain("return `")
 
