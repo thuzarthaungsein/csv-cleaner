@@ -2,7 +2,7 @@
 
 **Live:** https://my-csv-cleaner.vercel.app/
 
-Your CSV is processed entirely in your browser. We never see your data. No account required.
+Your CSV never leaves your browser. We can't see your data, and no account is needed.
 
 ## What is this?
 

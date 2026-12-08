@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises"
 import { expect, test, type Page, type Request } from "@playwright/test"
 
-const PROMISE_COPY = "Your CSV is processed entirely in your browser. We never see your data. No account required."
+const PROMISE_COPY = "Your CSV never leaves your browser. We can't see your data, and no account is needed."
 const OWN_HOST = new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4173").hostname
 const ALLOWED_HOSTS = [
     OWN_HOST,
