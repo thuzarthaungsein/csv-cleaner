@@ -96,6 +96,6 @@ Stack: **Hono · TypeScript · DuckDB · PostgreSQL · Chart.js · Tailwind** ·
 
 # Try it
 
-- **Live:** https://csv-cleaner-qrqn.onrender.com/
+- **Live:** https://my-csv-cleaner.vercel.app/
 - **Repo:** https://github.com/thuzarthaungsein/csv-cleaner
 - **License:** MIT

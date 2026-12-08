@@ -13,7 +13,7 @@ auto-advance: 20
 
 Built with Hono + TypeScript · DuckDB · PostgreSQL · Claude Code
 
-🔗 https://csv-cleaner-qrqn.onrender.com
+🔗 https://my-csv-cleaner.vercel.app
 
 ---
 
