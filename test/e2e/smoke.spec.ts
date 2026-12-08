@@ -2,8 +2,9 @@ import { readFile, writeFile } from "node:fs/promises"
 import { expect, test, type Page, type Request } from "@playwright/test"
 
 const PROMISE_COPY = "Your CSV is processed entirely in your browser. We never see your data. No account required."
+const OWN_HOST = new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4173").hostname
 const ALLOWED_HOSTS = [
-    "localhost",
+    OWN_HOST,
     "cdn.tailwindcss.com",
     "cdn.jsdelivr.net",
     "raw.githubusercontent.com",
