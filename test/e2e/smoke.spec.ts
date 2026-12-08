@@ -23,10 +23,8 @@ test("processes a CSV in the browser and sends no file data over the network", a
     page.on("request", (request) => requests.push(request))
 
     await page.goto("/")
-    const promises = page.getByText(PROMISE_COPY)
-    await expect(promises).toHaveCount(2)
-    await expect(promises.first()).toBeVisible()
-    await expect(promises.last()).toBeVisible()
+    await expect(page.getByText(PROMISE_COPY)).toBeVisible()
+    await expect(page.getByText("Stays on your device. Never uploaded.")).toBeVisible()
     expect(await page.evaluate(() => document.compatMode)).toBe("CSS1Compat")
     expect(await page.locator("body").innerText()).not.toContain("return `")
 
